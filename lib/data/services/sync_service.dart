@@ -118,6 +118,32 @@ class DownloadResult {
   });
 }
 
+enum FullSyncStatus { success, offline, notConfigured, error }
+
+/// Esito della sincronizzazione completa (push + pull + catalogo)
+class FullSyncResult {
+  final FullSyncStatus status;
+  final int prelieviInviati;
+  final int dettagliInviati;
+  final int prelieviScaricati;
+  final int dettagliScaricati;
+  final int catalogoAggiornato;
+  final String? errorMessage;
+
+  const FullSyncResult({
+    required this.status,
+    this.prelieviInviati = 0,
+    this.dettagliInviati = 0,
+    this.prelieviScaricati = 0,
+    this.dettagliScaricati = 0,
+    this.catalogoAggiornato = 0,
+    this.errorMessage,
+  });
+
+  bool get isSuccess => status == FullSyncStatus.success;
+  int get totaleInviati => prelieviInviati + dettagliInviati;
+}
+
 class SyncService {
   static const String settingGoogleSheetsUrl = 'google_sheets_web_app_url';
 
@@ -368,6 +394,75 @@ class SyncService {
         isSuccess: false,
         prelieviSyncedCount: 0,
         dettagliSyncedCount: 0,
+        errorMessage: e.toString(),
+      );
+    }
+  }
+
+  /// Sincronizzazione completa usata dallo slide down:
+  /// 1) verifica linea (ping breve), 2) PUSH dei record locali non sincronizzati,
+  /// 3) PULL di prelievi/dettagli dal foglio, 4) aggiornamento catalogo.
+  /// Il pull avviene solo dopo un push riuscito, per non sovrascrivere modifiche locali.
+  Future<FullSyncResult> sincronizzaCompleta([String? urlOverride]) async {
+    try {
+      final url = urlOverride ?? await getGoogleSheetsUrl();
+      if (url == null || url.trim().isEmpty) {
+        return const FullSyncResult(
+          status: FullSyncStatus.notConfigured,
+          errorMessage: 'URL Web App di Google Sheets non configurato.',
+        );
+      }
+
+      final ping = await _sheetsClient.testConnection(
+        url,
+        timeout: GoogleSheetsClient.pingTimeout,
+      );
+      if (!ping.isSuccess) {
+        return FullSyncResult(
+          status: ping.isOffline ? FullSyncStatus.offline : FullSyncStatus.error,
+          errorMessage: ping.errorMessage,
+        );
+      }
+
+      // 1) PUSH
+      final push = await sincronizzaConRemoto(webAppUrlOverride: url);
+      if (!push.isSuccess) {
+        return FullSyncResult(
+          status: FullSyncStatus.error,
+          errorMessage: push.errorMessage ?? 'Invio a Google Sheets non riuscito.',
+        );
+      }
+
+      // 2) PULL
+      final pull = await scaricaDaGoogleSheets(url);
+      if (!pull.isSuccess) {
+        return FullSyncResult(
+          status: FullSyncStatus.error,
+          prelieviInviati: push.prelieviSyncedCount,
+          dettagliInviati: push.dettagliSyncedCount,
+          errorMessage: pull.errorMessage ?? 'Download da Google Sheets non riuscito.',
+        );
+      }
+
+      // 3) CATALOGO (non bloccante)
+      var catalogo = 0;
+      try {
+        catalogo = await aggiornaCatalogoDaRemoto(url);
+      } catch (_) {}
+
+      return FullSyncResult(
+        status: FullSyncStatus.success,
+        prelieviInviati: push.prelieviSyncedCount,
+        dettagliInviati: push.dettagliSyncedCount,
+        prelieviScaricati: pull.prelieviScaricati,
+        dettagliScaricati: pull.dettagliScaricati,
+        catalogoAggiornato: catalogo,
+      );
+    } catch (e) {
+      return FullSyncResult(
+        status: GoogleSheetsClient.isNetworkError(e)
+            ? FullSyncStatus.offline
+            : FullSyncStatus.error,
         errorMessage: e.toString(),
       );
     }

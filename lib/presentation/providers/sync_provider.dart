@@ -32,6 +32,34 @@ class SyncController extends StateNotifier<AsyncValue<SyncResult?>> {
 
   SyncController(this._ref) : super(const AsyncValue.data(null));
 
+  bool _fullSyncInCorso = false;
+
+  /// Sincronizzazione completa (push + pull + catalogo) per slide down / avvio app.
+  /// Restituisce null se una sincronizzazione è già in corso.
+  Future<FullSyncResult?> sincronizzaCompleta() async {
+    if (_fullSyncInCorso) return null;
+    _fullSyncInCorso = true;
+    state = const AsyncValue.loading();
+    try {
+      final service = _ref.read(syncServiceProvider);
+      final result = await service.sincronizzaCompleta();
+      if (result.isSuccess) {
+        _ref.invalidate(catalogoListProvider);
+        _ref.invalidate(catalogoCategorieProvider);
+      }
+      _invalidateAllPrelieviProviders();
+      return result;
+    } catch (e) {
+      return FullSyncResult(
+        status: FullSyncStatus.error,
+        errorMessage: e.toString(),
+      );
+    } finally {
+      _fullSyncInCorso = false;
+      if (mounted) state = const AsyncValue.data(null);
+    }
+  }
+
   Future<void> salvaUrlGoogleSheets(String url) async {
     final service = _ref.read(syncServiceProvider);
     await service.setGoogleSheetsUrl(url);

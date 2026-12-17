@@ -6,6 +6,7 @@ import '../../domain/models/stato_prelievo.dart';
 import '../providers/prelievi_provider.dart';
 import 'prelievo_card.dart';
 import 'purge_schede_annullate_sheet.dart';
+import 'sync_refresh_wrapper.dart';
 
 /// Vista Storico con ordinamento ascendente (dal più vecchio al più recente)
 /// e raggruppamento visuale per stato del prelievo.
@@ -41,29 +42,31 @@ class _StoricoRaggruppatoViewState
             groupedMap.values.fold<int>(0, (sum, list) => sum + list.length);
 
         if (totalPrelievi == 0) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.history_toggle_off_rounded,
-                    size: 64,
-                    color: Colors.grey.shade400,
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Nessun prelievo registrato',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Le schede di prelievo create o sincronizzate appariranno qui nello storico.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ],
+          return SyncRefreshWrapper(
+            child: ScrollableEmptyState(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.history_toggle_off_rounded,
+                      size: 64,
+                      color: Colors.grey.shade400,
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Nessun prelievo registrato',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Le schede di prelievo create o sincronizzate appariranno qui nello storico.\nTrascina verso il basso per sincronizzare.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
@@ -79,8 +82,10 @@ class _StoricoRaggruppatoViewState
           }
         }
 
-        return ListView(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, widget.bottomPadding),
+        return SyncRefreshWrapper(
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(16, 12, 16, widget.bottomPadding),
           children: [
             // Barra di filtro rapido per stato
             SingleChildScrollView(
@@ -331,6 +336,7 @@ class _StoricoRaggruppatoViewState
                 ];
               }),
           ],
+          ),
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),

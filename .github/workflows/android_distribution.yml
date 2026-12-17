@@ -92,6 +92,26 @@ jobs:
           echo "build_number=$BUILD_NUMBER" >> $GITHUB_OUTPUT
           echo "App Version: $VERSION+$BUILD_NUMBER"
 
+      - name: Configura Keystore Firma Release (da GitHub Secrets)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/app/release_keystore.jks
+            cat <<EOF > android/key.properties
+          storeFile=release_keystore.jks
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+            echo "Keystore di release configurato con successo."
+          else
+            echo "::warning::Secrets di firma Android non configurati (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD). L'APK verrà firmato con chiave debug."
+          fi
+
       - name: Compila APK Universale (funziona su qualsiasi dispositivo Android)
         run: |
           flutter build apk --release --android-skip-build-dependency-validation
@@ -136,3 +156,8 @@ jobs:
           name: Speleo Magazzino ${{ github.ref_name }}
           draft: false
           prerelease: false
+
+      - name: Pulizia file sensibili temporanei
+        if: always()
+        run: |
+          rm -f android/app/release_keystore.jks android/key.properties

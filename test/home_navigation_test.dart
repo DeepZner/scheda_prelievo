@@ -1,18 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:scheda_prelievo/data/services/app_update_service.dart';
+import 'package:scheda_prelievo/data/services/sync_service.dart';
+import 'package:scheda_prelievo/presentation/providers/app_update_provider.dart';
 import 'package:scheda_prelievo/presentation/providers/prelievi_provider.dart';
+import 'package:scheda_prelievo/presentation/providers/sync_provider.dart';
 import 'package:scheda_prelievo/presentation/screens/home_screen.dart';
+
+class _NoopSyncService extends SyncService {
+  @override
+  Future<int> getPendingSyncCount() async => 0;
+
+  @override
+  Future<FullSyncResult> sincronizzaCompleta([String? urlOverride]) async {
+    return const FullSyncResult(status: FullSyncStatus.notConfigured);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('HomeScreen 3-destinations NavigationBar and no floating FAB', (tester) async {
+    final noopUpdateService = AppUpdateService(
+      client: MockClient((_) async => http.Response('', 404)),
+    );
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           storicoRaggruppatoProvider.overrideWith((ref) => {}),
           prelieviInAttesaProvider.overrideWith((ref) => []),
+          syncServiceProvider.overrideWithValue(_NoopSyncService()),
+          appUpdateServiceProvider.overrideWithValue(noopUpdateService),
         ],
         child: const MaterialApp(
           home: HomeScreen(),

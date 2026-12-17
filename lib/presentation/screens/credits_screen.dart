@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../providers/app_update_provider.dart';
+import '../widgets/app_update_dialog.dart';
+
 /// Schermata Credits e Informazioni dell'applicazione Magazzino Speleo Club Roma.
-class CreditsScreen extends StatelessWidget {
+class CreditsScreen extends ConsumerWidget {
   const CreditsScreen({super.key});
 
   static const String appVersion = '0.1.4';
@@ -41,9 +45,12 @@ class CreditsScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final updateState = ref.watch(appUpdateControllerProvider);
+    final isCheckingUpdate = updateState.stage == AppUpdateStage.checking;
+    final availableRelease = updateState.availableRelease;
 
     return Scaffold(
       appBar: AppBar(
@@ -200,6 +207,54 @@ class CreditsScreen extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      height: 40,
+                      child: availableRelease != null
+                          ? FilledButton.icon(
+                              onPressed: () => AppUpdateDialog.show(
+                                context,
+                                release: availableRelease,
+                              ),
+                              icon: const Icon(
+                                Icons.system_update_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                'Aggiorna a v${availableRelease.version}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            )
+                          : OutlinedButton.icon(
+                              onPressed: isCheckingUpdate
+                                  ? null
+                                  : () => verificaAggiornamentiConFeedback(
+                                        context,
+                                        ref,
+                                      ),
+                              icon: isCheckingUpdate
+                                  ? const SizedBox(
+                                      width: 15,
+                                      height: 15,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.system_update_alt_rounded,
+                                      size: 18,
+                                    ),
+                              label: Text(
+                                isCheckingUpdate
+                                    ? 'Controllo in corso...'
+                                    : 'Verifica aggiornamenti',
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                            ),
                     ),
                   ],
                 ),

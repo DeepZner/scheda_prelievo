@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scheda_prelievo/presentation/screens/credits_screen.dart';
 
@@ -8,8 +9,10 @@ void main() {
   group('CreditsScreen Widget Tests', () {
     testWidgets('Rendering completo della schermata Credits con loghi e contatti sviluppatore', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: CreditsScreen(),
+        const ProviderScope(
+          child: MaterialApp(
+            home: CreditsScreen(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -22,6 +25,7 @@ void main() {
       expect(find.text('Gestione Prelievi e Rientri Attrezzature'), findsOneWidget);
       expect(find.text('Versione ${CreditsScreen.appVersion}'), findsOneWidget);
       expect(find.text('Offline-First'), findsOneWidget);
+      expect(find.text('Verifica aggiornamenti'), findsOneWidget);
 
       // Verifica sezione sviluppatore
       expect(find.text('IDEATORE E SVILUPPATORE'), findsOneWidget);
@@ -48,9 +52,11 @@ void main() {
 
     testWidgets('Tap su copia email inserisce il testo negli appunti e mostra SnackBar', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: CreditsScreen(),
+        const ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: CreditsScreen(),
+            ),
           ),
         ),
       );

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../domain/models/catalogo.dart';
@@ -11,10 +12,14 @@ class GoogleSheetsPingResult {
   final String? spreadsheetName;
   final String? errorMessage;
 
+  /// true se il fallimento dipende dall'assenza di rete/timeout (dispositivo offline)
+  final bool isOffline;
+
   const GoogleSheetsPingResult({
     required this.isSuccess,
     this.spreadsheetName,
     this.errorMessage,
+    this.isOffline = false,
   });
 }
 
@@ -65,6 +70,23 @@ class GoogleSheetsClient {
     return url;
   }
 
+  /// Timeout standard per le richieste verso la Web App
+  static const Duration requestTimeout = Duration(seconds: 25);
+
+  /// Timeout breve usato per verificare rapidamente se c'è linea
+  static const Duration pingTimeout = Duration(seconds: 6);
+
+  /// Riconosce errori di rete (assenza di linea, DNS, timeout)
+  static bool isNetworkError(Object e) {
+    if (e is TimeoutException) return true;
+    final str = e.toString();
+    return str.contains('SocketException') ||
+        str.contains('Failed host lookup') ||
+        str.contains('ClientException') ||
+        str.contains('TimeoutException') ||
+        str.contains('errno = 7');
+  }
+
   String _formatNetworkError(dynamic e) {
     final str = e.toString();
     if (str.contains('Failed host lookup') || str.contains('SocketException') || str.contains('errno = 7')) {
@@ -79,7 +101,10 @@ class GoogleSheetsClient {
   }
 
   /// Esegue un ping di test verso l'URL della Web App di Google Apps Script
-  Future<GoogleSheetsPingResult> testConnection(String webAppUrl) async {
+  Future<GoogleSheetsPingResult> testConnection(
+    String webAppUrl, {
+    Duration? timeout,
+  }) async {
     try {
       final cleanUrl = sanitizeUrl(webAppUrl);
       if (cleanUrl.isEmpty || !cleanUrl.startsWith('http')) {
@@ -107,7 +132,7 @@ class GoogleSheetsClient {
       }
 
       final uri = Uri.parse(cleanUrl).replace(queryParameters: {'action': 'ping'});
-      final response = await _getWithRedirect(uri);
+      final response = await _getWithRedirect(uri, timeout: timeout);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final data = jsonDecode(response.body);
@@ -132,6 +157,7 @@ class GoogleSheetsClient {
       return GoogleSheetsPingResult(
         isSuccess: false,
         errorMessage: _formatNetworkError(e),
+        isOffline: isNetworkError(e),
       );
     }
   }
@@ -159,7 +185,8 @@ class GoogleSheetsClient {
         ..body = bodyStr
         ..followRedirects = false; // Gestiamo manualmente i redirect 302 di Google Apps Script
 
-      final streamedResponse = await _client.send(request);
+      final streamedResponse =
+          await _client.send(request).timeout(requestTimeout);
       final response = await http.Response.fromStream(streamedResponse);
 
       http.Response finalResponse = response;
@@ -168,7 +195,9 @@ class GoogleSheetsClient {
       if (response.statusCode == 302 || response.statusCode == 301) {
         final redirectUrl = response.headers['location'];
         if (redirectUrl != null && redirectUrl.isNotEmpty) {
-          finalResponse = await _client.get(Uri.parse(redirectUrl));
+          finalResponse = await _client
+              .get(Uri.parse(redirectUrl))
+              .timeout(requestTimeout);
         }
       }
 
@@ -419,11 +448,14 @@ class GoogleSheetsClient {
   }
 
   /// Helper per eseguire GET seguendo i redirect 302 di Google Apps Script
-  Future<http.Response> _getWithRedirect(Uri uri) async {
-    final response = await _client.get(uri);
+  Future<http.Response> _getWithRedirect(Uri uri, {Duration? timeout}) async {
+    final limit = timeout ?? requestTimeout;
+    final response = await _client.get(uri).timeout(limit);
     if ((response.statusCode == 302 || response.statusCode == 301) &&
         response.headers['location'] != null) {
-      return await _client.get(Uri.parse(response.headers['location']!));
+      return await _client
+          .get(Uri.parse(response.headers['location']!))
+          .timeout(limit);
     }
     return response;
   }

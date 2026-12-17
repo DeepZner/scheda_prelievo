@@ -26,19 +26,27 @@ android {
     signingConfigs {
         create("release") {
             val keyFile = keystoreProperties.getProperty("storeFile")
-            if (keyFile != null) {
-                storeFile = file(keyFile)
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
-            } else {
-                // Configurazione di default per Speleo Club Roma
-                val defaultKeystore = file("speleo_keystore.jks")
-                if (defaultKeystore.exists()) {
-                    storeFile = defaultKeystore
-                    storePassword = "SpeleoClubRoma1959!"
-                    keyAlias = "speleo_key"
-                    keyPassword = "SpeleoClubRoma1959!"
+                ?: System.getenv("KEYSTORE_PATH")
+            val storePwd = keystoreProperties.getProperty("storePassword")
+                ?: System.getenv("KEYSTORE_PASSWORD")
+            val aliasName = keystoreProperties.getProperty("keyAlias")
+                ?: System.getenv("KEY_ALIAS")
+            val keyPwd = keystoreProperties.getProperty("keyPassword")
+                ?: System.getenv("KEY_PASSWORD")
+
+            if (!keyFile.isNullOrBlank() &&
+                !storePwd.isNullOrBlank() &&
+                !aliasName.isNullOrBlank() &&
+                !keyPwd.isNullOrBlank()
+            ) {
+                val resolvedFile = file(keyFile)
+                if (resolvedFile.exists()) {
+                    storeFile = resolvedFile
+                    storePassword = storePwd
+                    keyAlias = aliasName
+                    keyPassword = keyPwd
+                } else {
+                    println("WARNING: Keystore file not found at ${resolvedFile.absolutePath}; falling back to debug signing.")
                 }
             }
         }
