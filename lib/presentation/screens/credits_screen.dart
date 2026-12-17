@@ -10,7 +10,7 @@ import '../widgets/app_update_dialog.dart';
 class CreditsScreen extends ConsumerWidget {
   const CreditsScreen({super.key});
 
-  static const String appVersion = '0.1.4';
+  static const String appVersion = '0.1.5';
   static const String developerEmail = 'massimiliano.re@speleoclubroma.org';
   static const String scrWebsiteUrl = 'https://www.speleoclubroma.org';
   static const String repoUrl = 'https://github.com/DeepZner/scheda_prelievo';

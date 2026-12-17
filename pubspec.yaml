@@ -1,7 +1,7 @@
 name: scheda_prelievo
 description: "App Magazzino Speleo Club Roma - Gestione prelievi e riconsegne attrezzature speleo."
 publish_to: "none"
-version: 0.1.4+5
+version: 0.1.5+6
 
 environment:
   sdk: ^3.13.7
